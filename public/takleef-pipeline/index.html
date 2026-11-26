@@ -1,0 +1,673 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Takleef Pipeline end 2end</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Same style as the earlier Takleef flow pages: stone neutrals, Segoe UI, white cards with a coloured left edge, pill labels.
+   Layout: tabs, then a scrolling diagram on the left and a sticky explainer + player on the right.
+   Colour carries where something runs: amber mobile, blue server, cyan shared, purple VLM, green requester, rose decision. */
+:root{
+  --ink:#1c1917; --muted:#57534e; --line:#e7e5e4; --bg:#fafaf9; --canvas:#fafaf9; --surface:#ffffff; --soft:#f5f5f4; --edge:#a8a29e;
+  --app:#b45309; --proc:#1d4ed8; --tak:#15803d; --out:#be123c; --vlm:#7e22ce; --both:#0e7490;
+  --on-accent:#ffffff;
+  --font-display:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --font-body:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --font-mono:Consolas,ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ink:#f5f5f4; --muted:#a8a29e; --line:#3a3633; --bg:#171412; --canvas:#171412; --surface:#211e1c; --soft:#2a2624; --edge:#6b645e;
+    --app:#f0a35a; --proc:#7aa2ff; --tak:#4ade80; --out:#fb7185; --vlm:#c4a1ff; --both:#4fd1e8;
+    --on-accent:#171412; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --ink:#f5f5f4; --muted:#a8a29e; --line:#3a3633; --bg:#171412; --canvas:#171412; --surface:#211e1c; --soft:#2a2624; --edge:#6b645e;
+  --app:#f0a35a; --proc:#7aa2ff; --tak:#4ade80; --out:#fb7185; --vlm:#c4a1ff; --both:#4fd1e8;
+  --on-accent:#171412; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--ink);
+  font:15px/1.45 var(--font-body);
+  padding-block:32px 64px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.page{max-width:1240px;margin:0 auto}
+h1{font:700 28px/1.2 var(--font-display);margin:0 0 8px;text-wrap:balance}
+.lede{color:var(--muted);max-width:76ch;margin:0 0 12px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px}
+.stat b{display:block;font-size:26px;line-height:1.2}
+.stat span{color:var(--muted);font-size:13px}
+@media (max-width:800px){.stats{grid-template-columns:repeat(2,1fr)}}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.tab{
+  font:700 13px var(--font-body); padding:7px 14px; border-radius:999px; cursor:pointer;
+  border:1px solid var(--line); background:var(--surface); color:var(--muted);
+}
+.tab[aria-current="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.stage{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.panel{
+  order:-1; min-width:0; background:var(--surface); border:1px solid var(--line);
+  border-radius:10px; padding:16px; display:flex; flex-direction:column; gap:14px;
+}
+@media (min-width:980px){
+  .stage{grid-template-columns:minmax(0,1fr) 350px}
+  .panel{order:0;position:sticky;top:16px;align-self:start}
+}
+.view{
+  min-width:0; background:var(--canvas); border:1px solid var(--line); border-radius:10px;
+  overflow:auto; height:min(56vh,560px);
+}
+@media (min-width:980px){.view{height:min(80vh,840px)}}
+svg.flow{display:block;width:100%;height:auto;margin:0 auto}
+.read{min-height:210px;display:flex;flex-direction:column;gap:10px}
+.meta{font:700 11px var(--font-body);letter-spacing:.06em;text-transform:uppercase;color:var(--c);margin:0}
+h2{font:600 19px/1.3 var(--font-display);margin:0;text-wrap:balance}
+.body{margin:0;color:var(--muted)}
+.code{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.code li{font:400 12.5px/1.45 var(--font-mono);background:var(--soft);border:1px solid var(--line);padding:7px 10px;border-radius:8px;overflow-wrap:anywhere}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font-family:inherit;color:inherit}
+button:focus-visible,.node:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.ibtn{
+  width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--surface);
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.ibtn:disabled{opacity:.35;cursor:default}
+.ibtn svg,.play svg{width:16px;height:16px;fill:currentColor;display:block}
+.play{
+  height:40px;padding:0 18px;border-radius:999px;border:0;background:var(--c);color:var(--on-accent);
+  font:700 14px var(--font-body);display:inline-flex;align-items:center;gap:8px;cursor:pointer;
+}
+.seg{margin-left:auto;display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface)}
+.seg button{background:transparent;border:0;padding:0 11px;height:38px;font:700 12px var(--font-body);cursor:pointer;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--soft);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--c);margin:0}
+.legend{display:grid;gap:6px;font-size:12px;color:var(--muted);margin:0;padding:0;list-style:none}
+.legend li{display:flex;align-items:center;gap:8px}
+.sw{width:4px;height:14px;border-radius:2px;background:var(--c);flex:none}
+.legend svg{width:22px;height:12px;flex:none}
+.legend .ln{stroke:var(--muted);fill:none;stroke-width:1.5}
+.note{margin-top:16px;padding:14px 16px;border-radius:10px;background:var(--surface);border:1px solid var(--line);color:var(--muted);font-size:14px;max-width:110ch}
+.note strong{color:var(--ink)}
+
+/* diagram */
+.region{fill:color-mix(in srgb,var(--c) 4%,var(--canvas));stroke:var(--line);stroke-width:1}
+.rlabel{font:700 11px var(--font-body);letter-spacing:.04em;fill:var(--muted)}
+.ep{fill:none;stroke:var(--edge);stroke-width:1.6}
+.ah{fill:var(--edge)}
+.edge.dash .ep{stroke-dasharray:6 5}
+.edge.done .ep{stroke:var(--c);opacity:.55}
+.edge.done .ah{fill:var(--c);opacity:.55}
+.edge.active .ep{stroke:var(--c);stroke-width:2.6}
+.edge.active .ah{fill:var(--c)}
+.el{font:700 11px var(--font-body);fill:var(--muted);paint-order:stroke;stroke:var(--canvas);stroke-width:4px;stroke-linejoin:round}
+.node{cursor:pointer}
+.node rect{fill:var(--surface);stroke:var(--line);stroke-width:1;transition:fill .3s,stroke .3s}
+.node.prop rect{stroke-dasharray:5 4;stroke:var(--edge)}
+.node .cap{fill:none;stroke:var(--line);stroke-width:1;transition:stroke .3s}
+.node .bar{fill:none;stroke:var(--c);stroke-width:4}
+.node .t{font:600 13px var(--font-body);fill:var(--ink)}
+.node .s{font:400 11px var(--font-body);fill:var(--muted)}
+.node .tag{font:700 8.5px var(--font-body);letter-spacing:.06em;text-transform:uppercase;fill:var(--muted)}
+.node.done rect{stroke:color-mix(in srgb,var(--c) 45%,var(--line));fill:color-mix(in srgb,var(--c) 7%,var(--surface))}
+.node.done .cap{stroke:color-mix(in srgb,var(--c) 45%,var(--line))}
+.node.active rect{stroke:var(--c);stroke-width:2;fill:color-mix(in srgb,var(--c) 13%,var(--surface))}
+.node.active .cap{stroke:var(--c);stroke-width:2}
+.node.active{filter:drop-shadow(0 2px 8px color-mix(in srgb,var(--c) 35%,transparent))}
+.node:hover rect{stroke:var(--c)}
+.packet{fill:var(--c);stroke:var(--canvas);stroke-width:2.5}
+@media (prefers-reduced-motion:reduce){.node rect,.node .cap{transition:none}}
+</style>
+
+<div class="page">
+  <header>
+    <h1>Takleef Pipeline end 2end</h1>
+    <p class="lede">The whole lifecycle in three environments: requester task creation, mobile and edge capture, server-side AI validation, privacy protection and final data delivery. Press play, pick a view, or click any box.</p>
+  </header>
+  <div class="stats">
+    <div class="stat"><b>3</b><span>Environments: mobile, server, requester</span></div>
+    <div class="stat"><b>7</b><span>Architecture layers, L1 to L7</span></div>
+    <div class="stat"><b>14</b><span>Pipeline components</span></div>
+    <div class="stat"><b>6</b><span>Validation checks before a decision</span></div>
+  </div>
+
+  <div class="tabs" id="tabs" role="group" aria-label="Diagram"></div>
+
+  <div class="stage">
+    <div class="view" id="view">
+      <svg class="flow" id="flow" role="group" aria-label="Architecture diagram"></svg>
+    </div>
+
+    <section class="panel" id="panel" aria-label="Current step">
+      <div class="read" aria-live="polite">
+        <p class="meta" id="meta"></p>
+        <h2 id="title"></h2>
+        <p class="body" id="body"></p>
+        <ul class="code" id="code"></ul>
+      </div>
+      <input type="range" id="scrub" min="0" max="8" value="0" aria-label="Step">
+      <div class="controls">
+        <button class="ibtn" id="prev" aria-label="Previous step"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM13 2v12L6 8z"/></svg></button>
+        <button class="play" id="play" aria-label="Play"><svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg><span>Play</span></button>
+        <button class="ibtn" id="next" aria-label="Next step"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM3 2l7 6-7 6z"/></svg></button>
+        <div class="seg" role="group" aria-label="Speed">
+          <button data-speed="0.5" aria-pressed="false">0.5×</button>
+          <button data-speed="1" aria-pressed="true">1×</button>
+          <button data-speed="2" aria-pressed="false">2×</button>
+        </div>
+      </div>
+      <ul class="legend" id="legend"></ul>
+    </section>
+  </div>
+
+  <p class="note"><strong>Proposed, not verified.</strong> Boxes with a dashed outline are proposed enhancements: the centralized decision engine, the confidential processing controls and the review and retry mechanism are not verified features of the current deployment. The autoencoder approach and the known Takleef validation modules are kept from the original diagram. Check the exact execution order against the backend before calling this the current implementation.</p>
+</div>
+
+<script>
+(function(){
+  var NSURI='http://www.w3.org/2000/svg';
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var CV={app:'--app',proc:'--proc',tak:'--tak',out:'--out',vlm:'--vlm',both:'--both'};
+  function n(id,cls,cx,cy,w,h,t,s,kind,prop){return [id,cls,cx,cy,w,h,t,s||[],kind||'box',!!prop];}
+
+  /* ======= 1. End-to-end workflow ======= */
+  var D1={name:'1 End-to-end workflow',W:1060,H:1880,dir:'V',
+  regions:[['app',10,20,245,1840,'Mobile / Edge'],['proc',270,20,540,1840,'Server / AI processing'],['tak',825,20,225,1840,'Requester']],
+  legend:[['app','Mobile / edge'],['proc','Server'],['vlm','VLM'],['out','Decision outcome'],['tak','Requester']],
+  nodes:[
+    n('RQ1','tak',935,100,200,64,'Requester creates a task',['configure requirements,','media type and constraints']),
+    n('S1','proc',535,190,280,64,'Request understanding',['requirements, keywords,','negations and constraints']),
+    n('M1','app',130,290,215,56,'Task received',['requirements and constraints']),
+    n('M2','app',130,380,215,56,'Capture',['image, video or text']),
+    n('M3','app',130,470,215,56,'Frame sampling',['video only · representative frames']),
+    n('M4','app',130,560,215,56,'Rapid eligibility',['location, time, task constraints']),
+    n('M5','app',130,650,215,56,'Quality assessment',['lighting, blur, visual quality']),
+    n('M6','app',130,740,215,56,'Recapture pre-check',['screen and printed media']),
+    n('M7','app',130,830,215,56,'Sensitive information',['detect and protect before upload']),
+    n('M8','app',130,920,215,56,'AE encoder',['compressed media representation']),
+    n('CC','proc',535,560,420,140,'Cross-cutting controls',['secure API calls and server-side credentials','encrypted transport and authentication','minimal retention of intermediate data','latency and processing-queue monitoring','API failures and model availability','fallback models and rejection statistics'],'box',true),
+    n('GW','proc',535,990,280,56,'Secure API gateway',['authenticated, encrypted upload'],'box',true),
+    n('DECODE','proc',535,1080,280,56,'AE decoder',['reconstructs representative media']),
+    n('CHK','proc',535,1235,480,120,'AI validation checks · in parallel',['recapture classifier · dedicated server model','sensitive information · detect and protect','content moderation · unsafe or prohibited','relevance assessment · VLM vs the request','redundancy detection · semantic + perceptual, Vector DB']),
+    n('DEC','proc',535,1380,380,64,'Decision engine',['consolidates every result with a','configurable decision policy'],'box',true),
+    n('REJ','out',380,1500,140,64,'Rejected',['unsafe, irrelevant,','recaptured, duplicate']),
+    n('RETRY','out',535,1500,140,64,'Retry or review',['technical failure,','never a rejection'],'box',true),
+    n('ACC','out',690,1500,140,64,'Accepted',['all checks passed']),
+    n('FB','app',130,1500,215,64,'Feedback to contributor',['rejection reason or','retry request']),
+    n('CAP','vlm',690,1600,165,56,'Description generation',['VLM captions']),
+    n('STORE','proc',690,1700,165,56,'Storage',['accepted dataset']),
+    n('RQ2','tak',935,1700,200,56,'Validated data collection',['accepted items arrive']),
+    n('RQ3','tak',935,1800,200,64,'Data management',['storage, annotation,','insights and export'])
+  ],
+  edges:[
+    {f:'RQ1',t:'S1',h:true},{f:'S1',t:'M1',h:true},
+    {f:'M1',t:'M2'},{f:'M2',t:'M3'},{f:'M3',t:'M4'},{f:'M4',t:'M5'},{f:'M5',t:'M6'},{f:'M6',t:'M7'},{f:'M7',t:'M8'},
+    {f:'M8',t:'GW',h:true},
+    {f:'GW',t:'DECODE'},{f:'DECODE',t:'CHK'},{f:'CHK',t:'DEC'},
+    {f:'DEC',t:'REJ',fdx:-155},{f:'DEC',t:'RETRY'},{f:'DEC',t:'ACC',fdx:155},
+    {f:'REJ',t:'FB',h:true},{f:'ACC',t:'CAP'},{f:'CAP',t:'STORE'},{f:'STORE',t:'RQ2',h:true},{f:'RQ2',t:'RQ3'}
+  ],
+  steps:[
+    {n:['RQ1'],e:[],t:'The requester creates a task',b:'Everything starts on the requester side: what is needed, which media type, and the limits the contributor must respect.'},
+    {n:['S1'],e:['RQ1>S1'],t:'The server understands the request',b:'It reads the task and extracts what the submission must show and what it must not.',c:['requirements','keywords','negations','constraints']},
+    {n:['M1'],e:['S1>M1'],t:'The task reaches the contributor',b:'The requirements and constraints are available on the phone, so early checks can run on the device.'},
+    {n:['M2'],e:['M1>M2'],t:'The contributor captures content',b:'Three kinds of submission are supported. Each follows its own branch, shown in the next view.',c:['image','video','text']},
+    {n:['M3'],e:['M2>M3'],t:'Video: representative frames are sampled',b:'Only video needs this step. Images and text skip it.'},
+    {n:['M4'],e:['M3>M4'],t:'Rapid eligibility check on the phone',b:'Cheap checks run first, so an ineligible submission never leaves the device.',c:['location','timestamp','task constraints']},
+    {n:['M5'],e:['M4>M5'],t:'Quality assessment on the phone',b:'Lightweight AI checks lighting, blur and general visual quality.'},
+    {n:['M6'],e:['M5>M6'],t:'Recapture pre-check',b:'A preliminary check for photos of screens or printed media. The dedicated server-side model makes the final call.'},
+    {n:['M7'],e:['M6>M7'],t:'Sensitive information is protected before upload',b:'Private information is detected on the device and protected before anything is transmitted. The server checks again.'},
+    {n:['M8'],e:['M7>M8'],t:'The autoencoder compresses the media',b:'The AE encoder produces a compact representation, so less data leaves the phone.'},
+    {n:['GW'],e:['M8>GW'],t:'Secure upload',b:'The request goes through an authenticated, encrypted gateway. Credentials for model APIs stay on the server.'},
+    {n:['DECODE'],e:['GW>DECODE'],t:'The AE decoder rebuilds representative media',b:'The server reconstructs a representative version of the content for analysis.'},
+    {n:['CHK'],e:['DECODE>CHK'],t:'Six checks run in parallel',b:'Each check reports its own result. None of them decides the final status alone.',c:['quality and recapture classification','sensitive information','content moderation','relevance assessment (VLM)','redundancy detection (Vector DB)']},
+    {n:['DEC'],e:['CHK>DEC'],t:'The decision engine consolidates the results',b:'A configurable policy turns the individual results into one status, instead of each model deciding on its own.'},
+    {n:['REJ','RETRY','ACC'],e:['DEC>REJ','DEC>RETRY','DEC>ACC'],t:'Three outcomes',b:'A content problem rejects. A technical problem, such as a timeout, an unavailable model or exhausted credits, goes to retry or review and is never a rejection.'},
+    {n:['FB'],e:['REJ>FB'],t:'The contributor gets feedback',b:'A rejection carries a reason, or a request to retry.'},
+    {n:['CAP'],e:['ACC>CAP'],t:'Accepted content gets a description',b:'A vision-language model writes a caption for each accepted item.'},
+    {n:['STORE'],e:['CAP>STORE'],t:'Accepted data is stored',b:'The item, its caption and its validation result are stored together.'},
+    {n:['RQ2','RQ3'],e:['STORE>RQ2','RQ2>RQ3'],t:'The requester receives validated data',b:'Validated submissions arrive in the requester workspace, where they are annotated, analysed and exported.',c:['storage','annotation','insights','export']},
+    {n:['CC'],e:[],t:'Always on: security, privacy and monitoring',b:'These run across the whole flow.',c:['secure API calls and server-side credentials','minimal retention of intermediate data','latency, queues, API failures, model availability','fallback models and rejection statistics']}
+  ]};
+
+  /* ======= 2. Image, video and text paths ======= */
+  var D2={name:'2 Image, video and text',W:900,H:1140,dir:'V',
+  regions:[['app',25,20,270,690,'Image'],['app',315,20,270,690,'Video'],['app',605,20,270,690,'Text']],
+  legend:[['app','Mobile / edge'],['proc','Server']],
+  nodes:[
+    n('I1','app',160,95,240,56,'Take a photo',['a single image']),
+    n('I3','app',160,285,240,56,'Rapid eligibility',['location, time, task constraints']),
+    n('I4','app',160,380,240,56,'Quality assessment',['lighting and blur']),
+    n('I5','app',160,475,240,56,'Recapture pre-check',['screen and printed media']),
+    n('I6','app',160,570,240,56,'Sensitive information',['detect and protect']),
+    n('I7','app',160,665,240,56,'AE encoder',['compressed representation']),
+    n('V1','app',450,95,240,56,'Record a video',['a short clip']),
+    n('V2','app',450,190,240,56,'Frame sampling',['representative frames']),
+    n('V3','app',450,285,240,56,'Rapid eligibility',['location, time, task constraints']),
+    n('V4','app',450,380,240,56,'Quality assessment',['on the sampled frames']),
+    n('V5','app',450,475,240,56,'Recapture pre-check',['on the sampled frames']),
+    n('V6','app',450,570,240,56,'Sensitive information',['on the sampled frames']),
+    n('V7','app',450,665,240,56,'AE encoder',['encodes the sampled frames']),
+    n('T1','app',740,95,240,56,'Write a text answer',['free-text submission']),
+    n('T3','app',740,285,240,56,'Rapid eligibility',['location, time, task constraints']),
+    n('T6','app',740,570,240,56,'Sensitive information',['detect and protect text']),
+    n('GW','proc',450,800,520,56,'Secure API gateway',['authenticated, encrypted upload for every modality'],'box',true),
+    n('SRV','proc',450,905,520,90,'Server AI pipeline',['image: recapture, moderation, relevance, redundancy','video: the same checks on decoded frames','text: moderation, relevance, redundancy']),
+    n('DEC','proc',450,1010,520,56,'Decision engine',['one policy for every modality'],'box',true),
+    n('STORE','proc',450,1100,520,56,'Shared storage',['one dataset store for every modality'])
+  ],
+  edges:[
+    {f:'I1',t:'I3'},{f:'I3',t:'I4'},{f:'I4',t:'I5'},{f:'I5',t:'I6'},{f:'I6',t:'I7'},
+    {f:'V1',t:'V2'},{f:'V2',t:'V3'},{f:'V3',t:'V4'},{f:'V4',t:'V5'},{f:'V5',t:'V6'},{f:'V6',t:'V7'},
+    {f:'T1',t:'T3'},{f:'T3',t:'T6'},
+    {f:'I7',t:'GW',tdx:-200},{f:'V7',t:'GW'},{f:'T6',t:'GW',tdx:200},
+    {f:'GW',t:'SRV'},{f:'SRV',t:'DEC'},{f:'DEC',t:'STORE'}
+  ],
+  steps:[
+    {n:['I1','I3','I4','I5','I6','I7'],e:['I1>I3','I3>I4','I4>I5','I5>I6','I6>I7'],t:'Image path',b:'One photo goes through every on-device check and is compressed by the autoencoder.',c:['eligibility → quality → recapture pre-check → sensitive information → AE encoder']},
+    {n:['V1','V2','V3','V4','V5','V6','V7'],e:['V1>V2','V2>V3','V3>V4','V4>V5','V5>V6','V6>V7'],t:'Video path adds frame sampling',b:'Representative frames are sampled first, and the same checks then run on those frames. This keeps the on-device work light.',c:['frame sampling comes before every other check']},
+    {n:['T1','T3','T6'],e:['T1>T3','T3>T6'],t:'Text path is lighter',b:'Text has no pixels to assess or compress, so only eligibility and sensitive-information protection run on the device.',c:['skipped: frame sampling, quality, recapture, AE encoder']},
+    {n:['GW'],e:['I7>GW','V7>GW','T6>GW'],t:'All three paths meet at the gateway',b:'Every modality uses the same secure upload.'},
+    {n:['SRV'],e:['GW>SRV'],t:'The server runs checks per modality',b:'Each modality gets its own set of server-side checks.',c:['image: recapture, moderation, relevance, redundancy','video: the same checks on decoded frames','text: moderation, relevance, redundancy']},
+    {n:['DEC','STORE'],e:['SRV>DEC','DEC>STORE'],t:'One decision engine and one store',b:'Image, video and text share the decision policy and the storage, so rules and delivery stay consistent.'}
+  ]};
+
+  /* ======= 3. Pipeline components ======= */
+  var D3={name:'3 Pipeline components',W:980,H:870,dir:'V',
+  regions:[['app',15,20,950,130,'Mobile'],['both',15,170,950,130,'Mobile + Server'],['proc',15,320,950,220,'Server'],['vlm',15,560,950,130,'VLM'],['tak',15,710,950,130,'Requester workshop']],
+  legend:[['app','Mobile'],['both','Mobile + Server'],['proc','Server'],['vlm','VLM'],['tak','Requester workshop']],
+  nodes:[
+    n('c1','app',135,100,215,66,'Frame sampling',['Extract representative','video frames']),
+    n('c2','app',370,100,215,66,'Rapid eligibility',['Location, timestamp,','task constraints']),
+    n('c3','app',605,100,215,66,'Quality assessment',['Lighting, blur and','visual quality']),
+    n('c4','app',840,100,215,66,'AE encoder',['Generate compressed','media representations']),
+    n('c5','both',135,250,215,66,'Recaptured detection',['Detect screen and printed','media recaptures']),
+    n('c6','both',370,250,215,66,'Sensitive information',['Detect and protect','private information']),
+    n('c7','proc',135,395,215,66,'Request understanding',['Analyze requirements, keywords,','negations and constraints']),
+    n('c8','proc',370,395,215,66,'AE decoder',['Reconstruct','representative media']),
+    n('c9','proc',605,395,215,66,'Content moderation',['Detect unsafe or','prohibited content']),
+    n('c10','proc',840,395,215,66,'Redundancy detection',['Semantic and perceptual','similarity · Vector DB']),
+    n('c11','proc',135,485,215,66,'Decision engine',['Consolidate','validation results'],'box',true),
+    n('c12','vlm',135,640,215,66,'Relevance assessment',['Match submitted content with','requester requirements']),
+    n('c13','vlm',370,640,215,66,'Description generation',['Generate captions for','accepted content']),
+    n('c14','tak',135,790,215,66,'Data management',['Storage, annotation,','insights and export'])
+  ],
+  edges:[],
+  steps:[
+    {n:['c1','c2','c3','c4'],e:[],t:'Mobile: acquisition and lightweight AI',b:'Four components run on the phone. They keep poor or ineligible submissions off the network and shrink what is sent.',c:['Frame sampling: extract representative video frames','Rapid eligibility: location, timestamp, task constraints','Quality assessment: lighting, blur and visual quality','AE encoder: generate compressed media representations']},
+    {n:['c5','c6'],e:[],t:'Mobile + Server: a quick check, then a dedicated one',b:'Both start on the device and are confirmed on the server.',c:['Recaptured detection: screen and printed media recaptures','Sensitive information: detect and protect private information']},
+    {n:['c7','c8','c9','c10','c11'],e:[],t:'Server: understanding, validation and decisions',b:'Server components understand the request, rebuild the media, moderate it, look for duplicates and consolidate every result.',c:['Request understanding: requirements, keywords, negations, constraints','AE decoder: reconstruct representative media','Content moderation: unsafe or prohibited content','Redundancy detection: semantic and perceptual similarity, with a Vector DB','Decision engine: consolidate validation results (proposed)']},
+    {n:['c12','c13'],e:[],t:'VLM: relevance and descriptions',b:'The vision-language model judges whether content matches the request and writes captions for accepted items.',c:['Relevance assessment: match content with requester requirements','Description generation: captions for accepted content']},
+    {n:['c14'],e:[],t:'Requester workshop: data management',b:'Accepted data ends up here for storage, annotation, insights and export.',c:['Data management: storage, annotation, insights and export']}
+  ]};
+
+  /* ======= 4. What is new ======= */
+  var D4={name:'4 What is new',W:900,H:700,dir:'V',regions:[],
+  legend:[['proc','Server'],['both','Mobile + Server'],['out','Decision']],
+  nodes:[
+    n('e1','proc',450,70,700,84,'Security and privacy layer',['Protect sensitive information before transmission, secure API calls,','manage credentials on the server and minimise intermediate data retention'],'box',true),
+    n('e2','both',450,180,700,84,'Recaptured detection',['Combine the preliminary mobile checks with the dedicated','server-side recaptured classification model']),
+    n('e3','proc',450,290,700,84,'Multi-modal processing',['Separate image, video and text branches that share common','decision-making and storage infrastructure']),
+    n('e4','out',450,400,700,84,'Centralized AI decision engine',['Consolidate model results through a configurable decision policy,','instead of each model deciding the final status'],'box',true),
+    n('e5','proc',450,510,700,84,'Reliability and monitoring',['Track inference latency, API failures, model availability,','processing queues, fallback models and rejection statistics'],'box',true),
+    n('e6','out',450,620,700,84,'Review and retry',['A technical failure, such as an unavailable model, exhausted API credits','or a timeout, is retried or reviewed and never becomes a content rejection'],'box',true)
+  ],
+  edges:[],
+  steps:[
+    {n:['e1'],e:[],t:'Security and privacy layer',b:'Sensitive information is protected before it leaves the device. API calls are secured, credentials live only on the server, and intermediate data is kept as briefly as possible.'},
+    {n:['e2'],e:[],t:'Recaptured detection in two stages',b:'A quick mobile check filters the obvious cases. A dedicated server-side classification model makes the final call.'},
+    {n:['e3'],e:[],t:'Multi-modal processing',b:'Image, video and text each get their own branch, while decisions and storage are shared.'},
+    {n:['e4'],e:[],t:'A centralized decision engine',b:'No single model sets the final status. Their results are combined by a configurable policy, so rules can change without touching the models.'},
+    {n:['e5'],e:[],t:'Reliability and monitoring',b:'The platform tracks how healthy the pipeline is, so a failing model or a growing queue shows up before contributors notice.',c:['inference latency','API failures','model availability','processing queues','fallback models','rejection statistics']},
+    {n:['e6'],e:[],t:'Review and retry',b:'Technical failures are kept separate from content decisions. The submission is retried or reviewed and stays pending rather than being rejected.'}
+  ]};
+
+  /* ======= 5. AI decision workflow ======= */
+  var D5={name:'5 AI decision workflow',W:1080,H:870,dir:'V',regions:[],
+  legend:[['proc','Process'],['out','Outcome'],['app','Contributor'],['vlm','VLM'],['tak','Requester data']],
+  nodes:[
+    n('SUB','proc',500,70,300,56,'Submission received',['image, video or text']),
+    n('CHK','proc',500,170,380,64,'Run the validation checks',['quality, recapture, sensitive, moderation,','relevance, redundancy']),
+    n('TF','proc',500,290,340,64,'Technical failure?',['timeout, model unavailable,','API credits exhausted']),
+    n('RETRY','proc',150,430,220,56,'Retry with backoff',['same model, same input'],'box',true),
+    n('FALL','proc',150,530,220,56,'Try a fallback model',['when one is configured'],'box',true),
+    n('STILL','proc',150,630,220,56,'Still failing?',['after the retries'],'box',true),
+    n('REVQ','out',150,750,220,56,'Review queue',['status pending, never rejected'],'box',true),
+    n('POL','proc',770,430,300,64,'Apply the decision policy',['configurable rules per task','combine every check result'],'box',true),
+    n('REJ','out',640,580,180,64,'Rejected',['unsafe, irrelevant,','recaptured or duplicate']),
+    n('ACC','out',900,580,180,64,'Accepted',['all checks passed']),
+    n('FB','app',640,700,230,56,'Reason sent to the contributor',['so they can retry']),
+    n('CAP','vlm',900,700,180,56,'Generate the description',['VLM captions']),
+    n('STORE','tak',900,800,180,56,'Store and deliver',['requester dataset'])
+  ],
+  edges:[
+    {f:'SUB',t:'CHK'},{f:'CHK',t:'TF'},
+    {f:'TF',t:'RETRY',fdx:-120,label:'yes',ldx:-18},
+    {f:'TF',t:'POL',fdx:120,tdx:-80,label:'no',ldx:18},
+    {f:'RETRY',t:'FALL'},{f:'FALL',t:'STILL'},{f:'STILL',t:'REVQ',label:'yes',ldx:20},
+    {f:'STILL',t:'CHK',pts:[[260,630],[290,630],[290,170],[310,170]],dash:1,label:'recovered: run again',lx:372,ly:470},
+    {f:'POL',t:'REJ',fdx:-130},{f:'POL',t:'ACC',fdx:130},
+    {f:'REJ',t:'FB'},{f:'ACC',t:'CAP'},{f:'CAP',t:'STORE'}
+  ],
+  steps:[
+    {n:['SUB'],e:[],t:'A submission arrives',b:'It has already passed the on-device checks and been uploaded through the secure gateway.'},
+    {n:['CHK'],e:['SUB>CHK'],t:'The validation checks run',b:'Each check returns a result, or an error if it could not run.'},
+    {n:['TF'],e:['CHK>TF'],t:'First question: did a check fail technically?',b:'A technical failure is not a verdict on the content. It is a problem with the system.',c:['timeout','model unavailable','API credits exhausted']},
+    {n:['RETRY','FALL'],e:['TF>RETRY','RETRY>FALL'],t:'Retry, then use a fallback model',b:'The same check is retried with backoff. If it keeps failing, a fallback model takes over when one is configured.'},
+    {n:['STILL'],e:['FALL>STILL'],t:'Did it recover?',b:'If a retry or fallback works, the checks run again as normal.'},
+    {n:['STILL'],e:['STILL>CHK'],t:'Recovered: run the checks again',b:'The submission goes back into the normal flow with no penalty.'},
+    {n:['REVQ'],e:['STILL>REVQ'],t:'Still failing: held for review',b:'An unavailable model, exhausted credits or a timeout must never automatically become a content rejection. The submission waits in a review queue.',c:['status: pending, not rejected']},
+    {n:['POL'],e:['TF>POL'],t:'No technical failure: apply the policy',b:'The decision engine combines every check result under a configurable policy for the task.'},
+    {n:['REJ','ACC'],e:['POL>REJ','POL>ACC'],t:'Two outcomes',b:'Content problems reject. Everything else is accepted.'},
+    {n:['FB'],e:['REJ>FB'],t:'Rejections explain themselves',b:'The contributor sees why, so they can fix it and try again.'},
+    {n:['CAP','STORE'],e:['ACC>CAP','CAP>STORE'],t:'Accepted content is described and delivered',b:'A VLM writes the caption, then the item is stored for the requester.'}
+  ]};
+
+  /* ======= 6. Seven layers ======= */
+  var D6={name:'6 Seven layers',W:1060,H:630,dir:'V',regions:[],
+  legend:[['proc','Server'],['app','Edge'],['both','Between mobile and server'],['out','Decision'],['tak','Data'],['vlm','Governance and operations']],
+  nodes:[
+    n('L1','proc',350,70,620,80,'L1 · Request Intelligence',['Request creation and understanding','maps to: request understanding']),
+    n('L2','app',350,170,620,80,'L2 · Edge Intelligence',['Acquisition, lightweight AI and compression','maps to: frame sampling, eligibility, quality, AE encoder']),
+    n('L3','both',350,270,620,80,'L3 · Secure Communication',['Authentication, encryption and API gateway','maps to: secure upload and credential handling'],'box',true),
+    n('L4','proc',350,370,620,80,'L4 · AI Intelligence',['Quality, relevance, redundancy, recapture and moderation','maps to: AE decoder and the parallel AI checks']),
+    n('L5','out',350,470,620,80,'L5 · Decision Intelligence',['Validation policies and decision fusion','maps to: decision engine, retry and review'],'box',true),
+    n('L6','tak',350,570,620,80,'L6 · Data Intelligence',['Captions, annotation, classification and delivery','maps to: description generation and data management']),
+    n('L7','vlm',880,320,300,520,'L7 · Governance & Operations',['privacy','security','monitoring','model lifecycle','applies to every layer'],'box',true)
+  ],
+  edges:[
+    {f:'L1',t:'L2'},{f:'L2',t:'L3'},{f:'L3',t:'L4'},{f:'L4',t:'L5'},{f:'L5',t:'L6'},
+    {f:'L7',t:'L1',pts:[[730,70],[660,70]],dash:1},{f:'L7',t:'L2',pts:[[730,170],[660,170]],dash:1},
+    {f:'L7',t:'L3',pts:[[730,270],[660,270]],dash:1},{f:'L7',t:'L4',pts:[[730,370],[660,370]],dash:1},
+    {f:'L7',t:'L5',pts:[[730,470],[660,470]],dash:1},{f:'L7',t:'L6',pts:[[730,570],[660,570]],dash:1}
+  ],
+  steps:[
+    {n:['L1'],e:[],t:'L1 · Request Intelligence',b:'Request creation and understanding.',c:['requirements, keywords, negations, constraints']},
+    {n:['L2'],e:['L1>L2'],t:'L2 · Edge Intelligence',b:'Acquisition, lightweight AI and compression on the phone.',c:['frame sampling','rapid eligibility','quality assessment','AE encoder']},
+    {n:['L3'],e:['L2>L3'],t:'L3 · Secure Communication',b:'Authentication, encryption and the API gateway between phone and server.'},
+    {n:['L4'],e:['L3>L4'],t:'L4 · AI Intelligence',b:'Quality, relevance, redundancy, recapture and moderation.'},
+    {n:['L5'],e:['L4>L5'],t:'L5 · Decision Intelligence',b:'Validation policies and decision fusion. Technical failures are retried or reviewed, not rejected.'},
+    {n:['L6'],e:['L5>L6'],t:'L6 · Data Intelligence',b:'Captions, annotation, classification and delivery to the requester.'},
+    {n:['L7'],e:['L7>L1','L7>L2','L7>L3','L7>L4','L7>L5','L7>L6'],t:'L7 · Governance & Operations',b:'Privacy, security, monitoring and the model lifecycle apply to every layer above.',c:['privacy','security','monitoring','model lifecycle']}
+  ]};
+
+  /* ======= 7. Flowchart ======= */
+  var D7={name:'7 Flowchart',W:1100,H:2105,dir:'V',
+  regions:[['tak',15,20,1070,130,'Requester Side'],['app',15,170,1070,490,'Mobile Side'],['proc',15,685,1070,980,'Server Side'],['tak',15,1685,1070,400,'Requester Side · Workshop']],
+  legend:[['tak','Requester / accepted'],['app','Mobile'],['proc','Server'],['out','Rejected']],
+  nodes:[
+    n('A','tak',220,85,200,56,'Task Creation'),
+    n('B','tak',550,85,200,56,'Review & Suggest'),
+    n('C','tak',880,85,200,56,'Task Publication'),
+    n('V','app',200,250,190,56,'Video'),
+    n('I','app',450,250,190,56,'Image'),
+    n('MD','app',700,250,190,56,'Metadata'),
+    n('T','app',950,250,190,56,'Text'),
+    n('F','app',200,340,230,56,'Representative Frame Sampling'),
+    n('E','app',450,430,240,56,'Rapid Eligibility Check'),
+    n('Q','app',450,520,240,56,'Quality Assessment'),
+    n('AE','app',450,610,240,56,'AE Encoder'),
+    n('D','proc',450,765,260,56,'AE Decoder'),
+    n('RC','proc',450,855,260,56,'Relevance Check',['against the published task']),
+    n('CM','proc',450,945,260,56,'Content Moderation'),
+    n('EM','proc',450,1035,260,56,'Embedding Generation'),
+    n('RD','proc',450,1125,260,56,'Redundancy Detection'),
+    n('RE','proc',450,1215,260,56,'Recaptured Detection'),
+    n('TP','proc',950,1215,190,56,'Textual Validation'),
+    n('DE','proc',540,1325,280,64,'Submission Decision',['every result combined']),
+    n('RJ','out',280,1440,200,56,'Rejection Reason'),
+    n('O','tak',760,1440,220,56,'Original Media Upload'),
+    n('DG','tak',760,1530,220,56,'Description Generation'),
+    n('DS','tak',760,1620,220,56,'Dataset Storage'),
+    n('VI','tak',540,1760,280,56,'View Submissions & Insights'),
+    n('WS','tak',540,1850,200,56,'Workshop'),
+    n('AN','tak',190,1960,200,56,'Annotation'),
+    n('SG','tak',420,1960,200,56,'Segmentation'),
+    n('OCR','tak',650,1960,200,56,'OCR'),
+    n('EX','tak',880,1960,200,56,'Dataset Export')
+  ],
+  edges:[
+    {f:'A',t:'B',h:true},{f:'B',t:'C',h:true},
+    {f:'C',t:'V',fdx:-90},{f:'C',t:'I',fdx:-45},{f:'C',t:'MD'},{f:'C',t:'T',fdx:45},
+    {f:'V',t:'F'},{f:'F',t:'E',tdx:-90},{f:'I',t:'E'},{f:'MD',t:'E',tdx:90},
+    {f:'E',t:'Q'},{f:'Q',t:'AE'},{f:'AE',t:'D'},
+    {f:'D',t:'RC'},
+    {f:'C',t:'RC',pts:[[980,85],[1045,85],[1045,855],[580,855]],dash:1},
+    {f:'RC',t:'CM'},{f:'CM',t:'EM'},{f:'EM',t:'RD'},{f:'RD',t:'RE'},
+    {f:'T',t:'TP'},
+    {f:'RE',t:'DE',tdx:-90},{f:'TP',t:'DE',tdx:90},
+    {f:'DE',t:'RJ',fdx:-140,label:'Rejected',ldx:-40},{f:'DE',t:'O',fdx:140,label:'Accepted',ldx:40},
+    {f:'O',t:'DG'},{f:'DG',t:'DS'},
+    {f:'DS',t:'VI'},{f:'VI',t:'WS'},
+    {f:'WS',t:'AN',fdx:-350},{f:'WS',t:'SG',fdx:-120},{f:'WS',t:'OCR',fdx:110},{f:'WS',t:'EX',fdx:340}
+  ],
+  steps:[
+    {n:['A','B','C'],e:['A>B','B>C'],t:'The requester creates and publishes a task',b:'A task is drafted, reviewed with suggestions, then published. Publication is what the contributor sees.',c:['Task Creation','Review & Suggest','Task Publication']},
+    {n:['V','I','MD','T'],e:['C>V','C>I','C>MD','C>T'],t:'The published task reaches the phone',b:'The contributor answers with a video, an image or text. Metadata travels with the media.'},
+    {n:['F'],e:['V>F'],t:'Video: representative frames are sampled',b:'Only video needs this step. Later checks then run on the sampled frames.'},
+    {n:['E'],e:['I>E','F>E','MD>E'],t:'Rapid eligibility check',b:'Images, sampled frames and metadata meet here. An ineligible submission is stopped on the phone. Text skips the mobile checks and goes straight to its own server route.'},
+    {n:['Q'],e:['E>Q'],t:'Quality assessment',b:'A lightweight check for lighting, blur and general visual quality.'},
+    {n:['AE'],e:['Q>AE'],t:'The AE encoder compresses the media',b:'A compact representation is what leaves the phone.'},
+    {n:['D'],e:['AE>D'],t:'The AE decoder rebuilds the media on the server',b:'The server reconstructs a representative version for analysis.'},
+    {n:['RC'],e:['D>RC','C>RC'],t:'Relevance check against the published task',b:'The decoded media is compared with the original task. The task takes the dashed route straight from publication.'},
+    {n:['CM'],e:['RC>CM'],t:'Content moderation',b:'Unsafe or prohibited content is detected.'},
+    {n:['EM'],e:['CM>EM'],t:'Embedding generation',b:'The media becomes an embedding that can be compared with others.'},
+    {n:['RD'],e:['EM>RD'],t:'Redundancy detection',b:'The embedding is compared with earlier submissions to catch duplicates.'},
+    {n:['RE'],e:['RD>RE'],t:'Recaptured detection',b:'A check for photos of screens or printed media.'},
+    {n:['TP'],e:['T>TP'],t:'Text goes through textual validation',b:'Text has no pixels to assess, so it takes its own short route and meets the media route at the decision.'},
+    {n:['DE'],e:['RE>DE','TP>DE'],t:'Submission decision',b:'The media route and the text route both end here. One decision covers every result.'},
+    {n:['RJ','O'],e:['DE>RJ','DE>O'],t:'Two outcomes',b:'A rejection carries a reason for the contributor. An accepted submission uploads its original media.'},
+    {n:['DG','DS'],e:['O>DG','DG>DS'],t:'Accepted content is described and stored',b:'A description is generated, then the item is saved in the dataset.'},
+    {n:['VI','WS'],e:['DS>VI','VI>WS'],t:'The requester views submissions and insights',b:'From the dataset the requester moves into the workshop.'},
+    {n:['AN','SG','OCR','EX'],e:['WS>AN','WS>SG','WS>OCR','WS>EX'],t:'The workshop',b:'Four tools finish the job.',c:['Annotation','Segmentation','OCR','Dataset Export']}
+  ]};
+
+  var DIAGS=[D1,D2,D3,D4,D5,D6,D7];
+
+  /* ---------- normalise ---------- */
+  DIAGS.forEach(function(d){
+    d.N={}; d.nodes.forEach(function(r){d.N[r[0]]={id:r[0],cls:r[1],cx:r[2],cy:r[3],w:r[4],h:r[5],t:r[6],s:r[7],kind:r[8],prop:r[9]};});
+    d.E=d.edges; d.E.forEach(function(e){e.id=e.f+'>'+e.t;});
+    d.steps.forEach(function(s){s.k=s.k||(s.n.length?d.N[s.n[0]].cls:'proc');});
+  });
+
+  /* ---------- DOM ---------- */
+  var svg=document.getElementById('flow'), view=document.getElementById('view'), panel=document.getElementById('panel'),
+      tabsEl=document.getElementById('tabs'), metaEl=document.getElementById('meta'), titleEl=document.getElementById('title'),
+      bodyEl=document.getElementById('body'), codeEl=document.getElementById('code'), scrub=document.getElementById('scrub'),
+      playBtn=document.getElementById('play'), prevBtn=document.getElementById('prev'), nextBtn=document.getElementById('next');
+  var tabEls=[];
+  DIAGS.forEach(function(d,i){
+    var b=document.createElement('button'); b.type='button'; b.className='tab'; b.textContent=d.name;
+    b.addEventListener('click',function(){touched=true;pause();goTo(i,0,false);updatePlay();});
+    tabsEl.appendChild(b); tabEls.push(b);
+  });
+
+  var di=-1, cur=0, D=null, edgeMap={}, nodeEls={}, layer=null;
+  var playing=false, speed=1, timer=null, raf=null, runId=0, touched=false;
+
+  function edgeD(d,e){
+    if(e.pts) return 'M'+e.pts.map(function(p){return p[0]+' '+p[1];}).join(' L');
+    var f=d.N[e.f], t=d.N[e.t];
+    if(e.h){
+      var r=t.cx>f.cx, x1=f.cx+(r?1:-1)*f.w/2, x2=t.cx-(r?1:-1)*t.w/2, y1=f.cy+(e.fdy||0), y2=t.cy+(e.tdy||0), m=(x1+x2)/2;
+      return 'M'+x1+' '+y1+' C'+m+' '+y1+' '+m+' '+y2+' '+x2+' '+y2;
+    }
+    var xa=f.cx+(e.fdx||0), ya=f.cy+f.h/2, xb=t.cx+(e.tdx||0), yb=t.cy-t.h/2;
+    if(xa===xb) return 'M'+xa+' '+ya+' L'+xb+' '+yb;
+    var mm=(ya+yb)/2;
+    return 'M'+xa+' '+ya+' C'+xa+' '+mm+' '+xb+' '+mm+' '+xb+' '+yb;
+  }
+  function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+  function nodeSVG(nd){
+    var x=nd.cx-nd.w/2, y=nd.cy-nd.h/2, k=nd.s.length, ty, extra='', txt='';
+    ty = k===0 ? nd.cy+4.5 : nd.cy-3-7*(k-1);
+    var bar='M'+(x+8)+' '+y+' A8 8 0 0 0 '+x+' '+(y+8)+' L'+x+' '+(y+nd.h-8)+' A8 8 0 0 0 '+(x+8)+' '+(y+nd.h);
+    txt='<text class="t" x="'+nd.cx+'" y="'+ty+'" text-anchor="middle">'+esc(nd.t)+'</text>';
+    nd.s.forEach(function(s,i){ txt+='<text class="s" x="'+nd.cx+'" y="'+(ty+16+14*i)+'" text-anchor="middle">'+esc(s)+'</text>'; });
+    if(nd.prop&&nd.w>=300) extra='<text class="tag" x="'+(x+nd.w-8)+'" y="'+(y+13)+'" text-anchor="end">proposed</text>';
+    return '<g class="node'+(nd.prop?' prop':'')+'" id="n-'+nd.id+'" tabindex="0" role="button" aria-label="'+esc(nd.t+'. '+nd.s.join('. ')+(nd.prop?'. Proposed enhancement.':''))+'" style="--c:var('+CV[nd.cls]+')">'
+      +'<rect x="'+x+'" y="'+y+'" width="'+nd.w+'" height="'+nd.h+'" rx="8"/><path class="bar" d="'+bar+'"/>'+txt+extra+'</g>';
+  }
+
+  function build(i){
+    di=i; D=DIAGS[i];
+    svg.setAttribute('viewBox','0 0 '+D.W+' '+D.H);
+    svg.style.aspectRatio=D.W+' / '+D.H;
+    svg.style.minWidth=Math.round(D.W*0.8)+'px';
+    svg.style.maxWidth=Math.round(D.W*1.15)+'px';
+    var h='';
+    (D.regions||[]).forEach(function(r){
+      h+='<g style="--c:var('+CV[r[0]]+')"><rect class="region" x="'+r[1]+'" y="'+r[2]+'" width="'+r[3]+'" height="'+r[4]+'" rx="12"/><text class="rlabel" x="'+(r[1]+14)+'" y="'+(r[2]+22)+'">'+esc(r[5])+'</text></g>';
+    });
+    h+='<g>';
+    D.E.forEach(function(e){
+      h+='<g class="edge'+(e.dash?' dash':'')+'" data-id="'+e.id+'" style="--c:var('+CV[D.N[e.t].cls]+')"><path class="ep" d="'+edgeD(D,e)+'"/><path class="ah"/>'+(e.label?'<text class="el" text-anchor="middle">'+esc(e.label)+'</text>':'')+'</g>';
+    });
+    h+='</g><g>'; D.nodes.forEach(function(r){h+=nodeSVG(D.N[r[0]]);}); h+='</g><g id="packets"></g>';
+    svg.innerHTML=h;
+    layer=document.getElementById('packets'); edgeMap={}; nodeEls={};
+    D.E.forEach(function(e){
+      var g=svg.querySelector('.edge[data-id="'+e.id+'"]'), path=g.querySelector('.ep'), ah=g.querySelector('.ah'), len=path.getTotalLength();
+      var p1=path.getPointAtLength(Math.max(0,len-10)), p2=path.getPointAtLength(len), a=Math.atan2(p2.y-p1.y,p2.x-p1.x), ca=Math.cos(a), sa=Math.sin(a);
+      function pt(dx,dy){return (p2.x+dx*ca-dy*sa).toFixed(1)+' '+(p2.y+dx*sa+dy*ca).toFixed(1);}
+      ah.setAttribute('d','M'+pt(0,0)+' L'+pt(-10,-5)+' L'+pt(-10,5)+' Z');
+      if(e.label){
+        var mp=path.getPointAtLength(len/2), tx=g.querySelector('.el');
+        tx.setAttribute('x', e.lx!==undefined?e.lx:mp.x+(e.ldx||0));
+        tx.setAttribute('y', e.ly!==undefined?e.ly:mp.y+(e.ldy||0)+4);
+      }
+      edgeMap[e.id]={g:g,path:path,len:len};
+    });
+    D.nodes.forEach(function(r){
+      var id=r[0], el=document.getElementById('n-'+id); nodeEls[id]=el;
+      var idx=-1; D.steps.forEach(function(s,k){if(idx<0&&s.n.indexOf(id)!==-1) idx=k;});
+      function jump(){touched=true;pause();goTo(di,Math.max(0,idx),false);updatePlay();}
+      el.addEventListener('click',jump);
+      el.addEventListener('keydown',function(ev){if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();jump();}});
+    });
+    tabEls.forEach(function(t,k){t.setAttribute('aria-current',k===i?'true':'false');});
+    scrub.max=D.steps.length-1;
+    var lg=document.getElementById('legend'), lh='';
+    (D.legend||[]).forEach(function(l){lh+='<li style="--c:var('+CV[l[0]]+')"><span class="sw"></span>'+esc(l[1])+'</li>';});
+    if(D.nodes.some(function(r){return r[9];})) lh+='<li><svg viewBox="0 0 22 12"><rect class="ln" x="1" y="1" width="20" height="10" rx="3" stroke-dasharray="4 3"/></svg>Proposed enhancement</li>';
+    if(D.E.some(function(e){return e.dash;})) lh+='<li><svg viewBox="0 0 22 12"><path class="ln" d="M1 6H21" stroke-dasharray="4 3"/></svg>Loop back or applies to all</li>';
+    lg.innerHTML=lh;
+  }
+
+  function paint(s,i){
+    panel.style.setProperty('--c','var('+CV[s.k]+')');
+    metaEl.textContent='Step '+(i+1)+' of '+D.steps.length+' · '+D.name.replace(/^\d+ /,'');
+    titleEl.textContent=s.t; bodyEl.textContent=s.b; codeEl.textContent='';
+    (s.c||[]).forEach(function(c){var li=document.createElement('li');li.textContent=c;codeEl.appendChild(li);});
+    scrub.value=i;
+    prevBtn.disabled=(di===0&&i===0);
+    nextBtn.disabled=(di===DIAGS.length-1&&i===D.steps.length-1);
+  }
+
+  function reveal(s){
+    if(!s.n.length) return;
+    var ns=s.n.map(function(id){return D.N[id];});
+    var x0=Math.min.apply(null,ns.map(function(a){return a.cx-a.w/2;})), x1=Math.max.apply(null,ns.map(function(a){return a.cx+a.w/2;})),
+        y0=Math.min.apply(null,ns.map(function(a){return a.cy-a.h/2;})), y1=Math.max.apply(null,ns.map(function(a){return a.cy+a.h/2;}));
+    var k=svg.getBoundingClientRect().width/D.W;
+    view.scrollTo({left:(x0+x1)/2*k-view.clientWidth/2, top:(y0+y1)/2*k-view.clientHeight/2, behavior:reduce?'auto':'smooth'});
+  }
+
+  function travel(ids,dur,my,done){
+    var start=performance.now();
+    var pk=ids.map(function(id){
+      var c=document.createElementNS(NSURI,'circle'); c.setAttribute('r','6'); c.setAttribute('class','packet');
+      c.style.setProperty('--c',edgeMap[id].g.style.getPropertyValue('--c')); layer.appendChild(c);
+      return {c:c,path:edgeMap[id].path,len:edgeMap[id].len};
+    });
+    function tick(now){
+      if(my!==runId) return;
+      var t=Math.min(1,(now-start)/dur), k=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+      pk.forEach(function(p){var pt=p.path.getPointAtLength(p.len*k);p.c.setAttribute('cx',pt.x);p.c.setAttribute('cy',pt.y);});
+      if(t<1){raf=requestAnimationFrame(tick);} else {layer.textContent='';done();}
+    }
+    raf=requestAnimationFrame(tick);
+  }
+
+  function dwell(s){return (1500+s.b.length*13+(s.c?s.c.length*250:0))/speed;}
+  function isLast(){return di===DIAGS.length-1&&cur===D.steps.length-1;}
+  function schedule(ms){clearTimeout(timer); if(!playing) return; timer=setTimeout(advance,ms);}
+  function advance(){
+    if(isLast()) return;
+    if(cur<D.steps.length-1) goTo(di,cur+1,true); else goTo(di+1,0,true);
+  }
+
+  function goTo(d2,i,animate){
+    if(d2!==di) build(d2);
+    i=Math.max(0,Math.min(D.steps.length-1,i));
+    runId++; var my=runId;
+    cancelAnimationFrame(raf); clearTimeout(timer); layer.textContent='';
+    var s=D.steps[i]; cur=i;
+    var pn={},pe={},cn={},ce={};
+    for(var k=0;k<i;k++){D.steps[k].n.forEach(function(x){pn[x]=1;});D.steps[k].e.forEach(function(x){pe[x]=1;});}
+    s.n.forEach(function(x){cn[x]=1;}); s.e.forEach(function(x){ce[x]=1;});
+    var anim=animate&&!reduce&&s.e.length>0;
+    Object.keys(nodeEls).forEach(function(id){
+      nodeEls[id].classList.toggle('done',!!pn[id]&&!cn[id]);
+      nodeEls[id].classList.toggle('active',!!cn[id]&&!anim);
+    });
+    Object.keys(edgeMap).forEach(function(id){
+      edgeMap[id].g.classList.toggle('done',!!pe[id]&&!ce[id]);
+      edgeMap[id].g.classList.toggle('active',!!ce[id]);
+    });
+    paint(s,i); reveal(s);
+    function arrive(){
+      if(my!==runId) return;
+      s.n.forEach(function(id){nodeEls[id].classList.add('active');});
+      if(isLast()){ if(playing){playing=false;updatePlay();} } else schedule(dwell(s));
+    }
+    if(anim) travel(s.e,Math.max(350,950/speed),my,arrive); else arrive();
+  }
+
+  function updatePlay(){
+    var label=playing?'Pause':(isLast()?'Replay':'Play');
+    playBtn.querySelector('svg').innerHTML=playing?'<path d="M3 2h4v12H3zM9 2h4v12H9z"/>':'<path d="M4 2l10 6-10 6z"/>';
+    playBtn.querySelector('span').textContent=label; playBtn.setAttribute('aria-label',label);
+  }
+  function pause(){playing=false;clearTimeout(timer);updatePlay();}
+  function stepNext(){touched=true;pause();advance();updatePlay();}
+  function stepPrev(){
+    touched=true;pause();
+    if(cur>0) goTo(di,cur-1,false); else if(di>0){goTo(di-1,DIAGS[di-1].steps.length-1,false);}
+    updatePlay();
+  }
+
+  playBtn.addEventListener('click',function(){
+    touched=true;
+    if(playing){pause();return;}
+    playing=true;
+    if(isLast()) goTo(0,0,false); else schedule(500);
+    updatePlay();
+  });
+  nextBtn.addEventListener('click',stepNext);
+  prevBtn.addEventListener('click',stepPrev);
+  scrub.addEventListener('input',function(){touched=true;pause();goTo(di,+scrub.value,false);updatePlay();});
+  document.querySelectorAll('.seg button').forEach(function(b){
+    b.addEventListener('click',function(){
+      speed=+b.dataset.speed;
+      document.querySelectorAll('.seg button').forEach(function(o){o.setAttribute('aria-pressed',o===b?'true':'false');});
+    });
+  });
+  document.addEventListener('keydown',function(ev){
+    if(ev.target&&ev.target.tagName==='INPUT') return;
+    if(ev.key==='ArrowRight') stepNext();
+    if(ev.key==='ArrowLeft') stepPrev();
+  });
+
+  goTo(0,0,false); updatePlay();
+  if(!reduce){
+    setTimeout(function(){ if(!touched&&di===0&&cur===0){playing=true;updatePlay();schedule(1400);} },900);
+  }
+})();
+</script>
+
+</body></html>
